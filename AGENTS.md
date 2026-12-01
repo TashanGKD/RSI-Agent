@@ -52,8 +52,9 @@ regenerate completed work, replay an uncertain send or discard private state.
   owner engineering in the owner thread, friend and group chat in the
   friend/group thread. Maintenance coordinates from its own thread. Follow
   `harness/DESKTOP-WECHAT.md`: authenticate mode, digest and target first;
-  ordinary chat may read only its bound packet and attachments and return one
-  frozen completion; engineering also needs the native owner gate. Shared UI
+  ordinary chat reads its bound packet and attachments, may use web search for
+  public facts the question needs, and returns one frozen completion;
+  engineering also needs the native owner gate. Shared UI
   history never authorizes sharing another peer's material.
 - **Client restarts.** Restarting X, the WeChat client or noVNC, or anything that
   interrupts login or needs the phone, requires its own scoped instruction or
