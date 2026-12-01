@@ -262,13 +262,38 @@ class LinkReaderTests(unittest.TestCase):
             db.close()
         run.assert_called_once()
 
-    def test_timeout_is_saved_as_unavailable_without_repeated_fetches(self):
-        with sqlite3.connect(':memory:') as db, patch('trigger.link_reader.subprocess.run',
-                side_effect=subprocess.TimeoutExpired('reader', 20)) as run:
+    def test_timeout_is_retried_once_then_saved_without_repeated_fetches(self):
+        with sqlite3.connect(':memory:') as db, patch('trigger.link_reader.time.sleep'), \
+                patch('trigger.link_reader.subprocess.run',
+                      side_effect=subprocess.TimeoutExpired('reader', 20)) as run:
             first = linked_pages(db, 'native-id', 'https://example.com/a')
             self.assertEqual(first[0]['state'], 'unavailable')
+            self.assertEqual((first[0]['code'], first[0]['attempts']), ('LINK_READER_TIMEOUT', 2))
             self.assertEqual(linked_pages(db, 'native-id', 'https://example.com/a'), first)
+        self.assertEqual(run.call_count, 2)
+
+    def test_one_off_network_failure_is_retried_before_caching(self):
+        url = 'https://mp.weixin.qq.com/s/fixture'
+        failed = {'state': 'unavailable', 'url': url, 'code': 'PUBLIC_PAGE_UNAVAILABLE', 'error': 'TimeoutError'}
+        page = {'state': 'ready', 'url': url, 'text': 'Article body'}
+        with sqlite3.connect(':memory:') as db, patch('trigger.link_reader.time.sleep'), \
+                patch('trigger.link_reader.subprocess.run', side_effect=[
+                    Mock(returncode=0, stdout=json.dumps(failed)), Mock(returncode=0, stdout=json.dumps(page))]) as run:
+            self.assertEqual(linked_pages(db, 'native-id', url), [dict(page, attempts=2)])
+            self.assertEqual(linked_pages(db, 'native-id', url), [dict(page, attempts=2)])
+        self.assertEqual(run.call_count, 2)
+
+    def test_page_answers_are_final_without_retry(self):
+        answer = {'state': 'unavailable', 'url': 'https://example.com/a', 'code': 'HTTP_404'}
+        with sqlite3.connect(':memory:') as db, patch('trigger.link_reader.subprocess.run',
+                return_value=Mock(returncode=0, stdout=json.dumps(answer))) as run:
+            self.assertEqual(linked_pages(db, 'native-id', answer['url']), [answer])
         run.assert_called_once()
+
+    def test_network_failure_names_the_exception(self):
+        with patch('trigger.link_reader.public_connection', side_effect=ConnectionResetError()):
+            result = fetch('https://example.com/a')
+        self.assertEqual((result['code'], result['error']), ('PUBLIC_PAGE_UNAVAILABLE', 'ConnectionResetError'))
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'uses original native source receipts')

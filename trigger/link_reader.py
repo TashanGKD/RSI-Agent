@@ -10,6 +10,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import time
 from urllib.parse import parse_qs, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
@@ -27,6 +28,9 @@ XIAOHONGSHU_SHORT = 'xhslink.com'
 # the RFC 2544 benchmark range and maps it back inside its own proxy.
 FAKE_IP = ipaddress.ip_network('198.18.0.0/15')
 PROXY_ENV = 'RSI_LINK_PROXY'
+# Network failures, reader crashes and timeouts can be one-off proxy blips;
+# a page that answered with a status or no body is final for this message.
+TRANSIENT_CODES = {'PUBLIC_PAGE_UNAVAILABLE', 'LINK_READER_TIMEOUT', 'LINK_READER_FAILED'}
 # Public article request headers as used by wechat-article-reader.
 # https://github.com/Rudy-114/wechat-article-reader
 WECHAT_HEADERS = {
@@ -378,11 +382,28 @@ def fetch(url):
             return {'state': 'ready', 'url': url, 'title': '', 'text': text[:8000],
                     'truncated': len(text) > 8000, 'source_sha256': hashlib.sha256(raw).hexdigest()}
         return content(url, raw, response.headers.get_content_charset() or 'utf-8')
-    except (OSError, ValueError, LookupError, http.client.HTTPException):
-        return {'state': 'unavailable', 'url': url, 'code': 'PUBLIC_PAGE_UNAVAILABLE'}
+    except (OSError, ValueError, LookupError, http.client.HTTPException) as error:
+        return {'state': 'unavailable', 'url': url, 'code': 'PUBLIC_PAGE_UNAVAILABLE',
+                'error': type(error).__name__}
     finally:
         if connection is not None:
             connection.close()
+
+
+def read_once(url):
+    try:
+        result = subprocess.run([sys.executable, '-B', '-m', 'trigger.link_reader', url], cwd=ROOT,
+                                capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return {'state': 'unavailable', 'url': url, 'code': 'LINK_READER_TIMEOUT'}
+    except (OSError, subprocess.SubprocessError):
+        return {'state': 'unavailable', 'url': url, 'code': 'LINK_READER_FAILED'}
+    try:
+        if result.returncode == 0 and len(result.stdout.encode()) < 100000:
+            return json.loads(result.stdout)
+    except ValueError:
+        pass
+    return {'state': 'unavailable', 'url': url, 'code': 'LINK_READER_FAILED'}
 
 
 def linked_pages(db, source, text, explicit=None):
@@ -396,16 +417,13 @@ def linked_pages(db, source, text, explicit=None):
         if cached:
             pages.append(json.loads(cached[0]))
             continue
-        value = {'state': 'unavailable', 'url': url, 'code': 'PUBLIC_PAGE_UNAVAILABLE'}
-        if bilibili_video(url):
+        value = read_once(url)
+        if value.get('code') in TRANSIENT_CODES:
+            # One bounded retry before the result is cached for this message.
+            time.sleep(2)
+            value = dict(read_once(url), attempts=2)
+        if bilibili_video(url) and value.get('code') in TRANSIENT_CODES:
             value['kind'] = 'bilibili_video'
-        try:
-            result = subprocess.run([sys.executable, '-B', '-m', 'trigger.link_reader', url], cwd=ROOT,
-                                    capture_output=True, text=True, timeout=20)
-            if result.returncode == 0 and len(result.stdout.encode()) < 100000:
-                value = json.loads(result.stdout)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            pass
         with db:
             db.execute('INSERT INTO link_reads VALUES(?,?,?)', (source, url, json.dumps(value)))
         pages.append(value)
