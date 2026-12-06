@@ -9,7 +9,7 @@ User=root
 WorkingDirectory=@RELEASE@
 Environment=PYTHONPATH=/opt/rsi-agent/python
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 -B -m trigger.group_digest --group-dir /var/lib/rsi-agent/groups/auto-5267ce62f9db20fb6a60616d
+ExecStart=/usr/bin/python3 -B -m trigger.group_digest --group-dir @GROUP@
 UMask=0077
 NoNewPrivileges=yes
 Nice=10
