@@ -1,0 +1,14 @@
+[Unit]
+Description=RSI Agent daily group Word digest at midnight, with one morning recovery
+Requires=rsi-group-digest.service
+
+[Timer]
+OnCalendar=*-*-* 00:00:00
+OnCalendar=*-*-* 09:00:00
+AccuracySec=1min
+Persistent=false
+Unit=rsi-group-digest.service
+
+[Install]
+WantedBy=timers.target
+

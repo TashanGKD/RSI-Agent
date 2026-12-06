@@ -1,0 +1,18 @@
+[Unit]
+Description=RSI Agent daily group Word digest
+After=network-online.target wechat-gui-desktop.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=@RELEASE@
+Environment=PYTHONPATH=/opt/rsi-agent/python
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -B -m trigger.group_digest --group-dir /var/lib/rsi-agent/groups/auto-5267ce62f9db20fb6a60616d
+UMask=0077
+NoNewPrivileges=yes
+Nice=10
+StandardOutput=journal
+StandardError=journal
+
