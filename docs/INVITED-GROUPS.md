@@ -59,6 +59,6 @@ stability. New group enrollment requires a verified identity/window binding.
 `wechat-gui`，root 只负责读取私有群配置并以该账号启动读取和发送。
 
 `deploy/group-digest` 提供 oneshot 单元和 00:00（次日 09:00 补一次）的 timer，群由单元里的
-`--group-dir` 固定。安装单元时把 `@RELEASE@` 换成实际 release 路径，然后
+`--group-dir` 固定。安装单元时把 `@RELEASE@` 和 `@GROUP@` 换成实际 release 路径与私有群目录，然后
 `systemctl enable --now rsi-group-digest.timer`。手动核对用 `--day YYYY-MM-DD --dry-run`，
 它只渲染并给出文件路径和哈希。
