@@ -4,6 +4,12 @@
 
 初版回填经过 Git/PR 核对的近期变化，更早的完整历史保留在 Git。尚未完成的目标见 [路线图](docs/ROADMAP.md)，实际部署与验收范围见 [CURRENT](memory/CURRENT.md)。
 
+## 2026-12-06
+
+### 新功能
+
+- 新增每日 Word 群日报：某个已绑定群在每个已结束的自然日结束后，把当天群消息整理成 `.docx` 发回本群。每天一个固定请求键，已冻结的当天不重发，没有消息不发；00:00 触发，次日 09:00 补一次。[`trigger/group_digest.py`](trigger/group_digest.py)、[`deploy/group-digest`](deploy/group-digest)
+
 ## 2026-11-23
 
 ### 改进

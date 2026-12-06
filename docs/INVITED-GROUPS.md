@@ -50,3 +50,15 @@ switches to pause participation; keep its receipt/cache to avoid replay on resum
 Do not roll back by changing `current` alone while a worker remains on old code.
 This does not solve desktop restart/layout recovery or establish long-term
 stability. New group enrollment requires a verified identity/window binding.
+
+## 每日 Word 群日报
+
+`trigger/group_digest.py` 读取一个已绑定群在某个已结束北京自然日内的原生消息，生成 `.docx`
+并冻结到 `/var/lib/rsi-agent/group-digest`，再通过同一 V2 `send_file` 队列发回该群。每个群每天
+只有一个固定请求键，已冻结的当天不会重发；当天没有消息时不生成也不发送。临时目录与文档都属于
+`wechat-gui`，root 只负责读取私有群配置并以该账号启动读取和发送。
+
+`deploy/group-digest` 提供 oneshot 单元和 00:00（次日 09:00 补一次）的 timer，群由单元里的
+`--group-dir` 固定。安装单元时把 `@RELEASE@` 换成实际 release 路径，然后
+`systemctl enable --now rsi-group-digest.timer`。手动核对用 `--day YYYY-MM-DD --dry-run`，
+它只渲染并给出文件路径和哈希。
