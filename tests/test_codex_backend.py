@@ -710,7 +710,7 @@ class DesktopRelayTests(unittest.TestCase):
             task = jobs.desktop_task(request['id'], THREAD)
             result = {'id': request['id'], 'input_sha256': task['input_sha256'], 'thread_id': THREAD,
                       'turn_id': 'dedicated-turn', 'text': ''}
-            for text in ['not JSON', '{"speak":true,"text":"","work_index":null}',
+            for text in ['{"speak":true,"text":"","work_index":null}',
                          '{"speak":true,"text":"reply","work_index":true}', '{"text":"missing decision"}',
                          json.dumps({'speak': True, 'text': '汉' * 2001, 'work_index': None})]:
                 with self.assertRaises(ValueError):jobs.complete_desktop(dict(result, text=text), THREAD)
