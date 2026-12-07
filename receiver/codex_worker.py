@@ -180,8 +180,8 @@ def desktop_attachments(folder, messages):
 def completion_text(request, text):
     limit = 6000 if request['scope'][1].endswith('@chatroom') else 16384
     if request['mode'] == 'chat' and request['schema'] is not None:
-        value = json.loads(text)
         fields = request['schema']['properties']
+        value = decision(text, fields)
         if not isinstance(value, dict) or set(value) != set(fields):
             raise ValueError('Original chat response fields required.')
         for key, item in value.items():
@@ -204,6 +204,25 @@ def completion_text(request, text):
             raise ValueError('A sticker only accompanies a quiet group decision.')
     elif len(text.encode()) > limit:
         raise ValueError('Completion exceeds the original native reply contract.')
+
+
+# A finished chat turn that answers in prose still answered. Only the original
+# chat-decision fields have a faithful default; a stricter schema keeps failing.
+DECISION_DEFAULTS = {'speak': True, 'work_index': None, 'sticker': None, 'engineering': False}
+
+
+def decision(text, fields):
+    """Parse the turn's decision, treating a plain answer as its own text."""
+    try:
+        value = json.loads(text)
+    except ValueError:
+        value = None
+    if value is None or isinstance(value, str):
+        if 'text' not in fields or not set(fields) - {'text'} <= set(DECISION_DEFAULTS):
+            raise ValueError('Original chat response fields required.')
+        body = value if isinstance(value, str) else text
+        return {key: body if key == 'text' else DECISION_DEFAULTS[key] for key in fields}
+    return value
 
 
 def link_reply_text(request, text):
