@@ -117,7 +117,7 @@ SAVE_GLYPH=((16,19),'5b6c47a557d384608cc59df0f4e585736333e3d47c1e44af34a0e7b2cf9
 
 def save_glyph_point(toolbar):
     (w,h),digest=SAVE_GLYPH
-    hits=[(x,y) for y in range(0,toolbar.height-h+1) for x in range(400,toolbar.width-w+1)
+    hits=[(x,y) for y in range(0,toolbar.height-h+1) for x in range(0,toolbar.width-w+1)
           if hashlib.sha256(toolbar.crop((x,y,x+w,y+h)).tobytes()).hexdigest()==digest]
     return (hits[0][0]+9,hits[0][1]+9) if len(hits)==1 else None
 
@@ -128,13 +128,14 @@ def viewer_save_proof(viewer,image):
         or any(type(viewer.get(k)) is not int for k in ('x','y','width','height'))):
         raise ValueError('exact official image viewer required before Save')
     x,y,w,h=(viewer[k] for k in ('x','y','width','height'))
-    if (not 700<=w<=8192 or not 44<h<=8192 or min(x,y)<0 or image.mode!='RGB'
+    if (not 320<=w<=8192 or not 44<h<=8192 or min(x,y)<0 or image.mode!='RGB'
         or x+w>image.width or y+h>image.height):
         raise ValueError('unsupported complete viewer geometry/rendering; no toolbar input')
-    toolbar=image.crop((x,y,x+640,y+44))
+    span=min(640,w)
+    toolbar=image.crop((x,y,x+span,y+44))
     prefix=hashlib.sha256(toolbar.tobytes()).hexdigest()
     layout=SAVE_TOOLBARS.get(prefix)
-    if layout is None:
+    if layout is None and span==640:
         # The bottom two rows and the cropped menu glyph changed across
         # real captures. Keep the full unmasked stability check before input.
         controls=toolbar.crop((0,0,640,42))
